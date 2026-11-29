@@ -1,0 +1,28 @@
+export const color = {
+  surface: '#FFFFFF',
+  border: '#E5E7EB',
+  borderStrong: '#D1D5DB',
+  field: '#9CA3AF',
+  rule: '#F3F4F6',
+  subtle: '#F9FAFB',
+  ink: '#111827',
+  body: '#374151',
+  muted: '#4B5563',
+  faint: '#6B7280',
+  accent: '#1D4ED8',
+  goodInk: '#166534',
+  goodTint: '#DCFCE7',
+  badInk: '#7F1D1D',
+  badTint: '#FEF2F2',
+  badEdge: '#FECACA',
+} as const
+
+export const font = {
+  display: "'Space Grotesk', sans-serif",
+  mono: "'JetBrains Mono', monospace",
+} as const
+
+export const radius = { pill: '999px', card: '14px', control: '10px', chip: '8px' } as const
+
+export const TAP_TARGET = 44
+export const PRIMARY_TAP_TARGET = 48
