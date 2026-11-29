@@ -15,6 +15,16 @@ export const color = {
   badInk: '#7F1D1D',
   badTint: '#FEF2F2',
   badEdge: '#FECACA',
+  goodPanel: '#F0FDF4',
+  goodEdge: '#BBF7D0',
+  goodDeep: '#14532D',
+  warnTint: '#FFF7ED',
+  warnEdge: '#FED7AA',
+  warnInk: '#7C2D12',
+  warnIcon: '#C2410C',
+  pickedTint: '#EFF6FF',
+  pickedInk: '#1E40AF',
+  prose: '#1F2937',
 } as const
 
 export const font = {
