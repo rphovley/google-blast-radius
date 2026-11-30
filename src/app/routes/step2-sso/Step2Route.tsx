@@ -155,7 +155,9 @@ export function Step2Route({ handle }: { handle: StoreHandle }) {
               <span style={numberedStep}>2</span>
               <div style={itemBody}>
                 <p style={{ margin: '0 0 10px', fontSize: 16 }}>
-                  <strong>Open your Google connections</strong>, filtered to Sign in with Google. Sign in if asked.
+                  <strong>Open your Google connections.</strong> Sign in if asked, then switch Google's filter to{' '}
+                  <strong>Sign in with Google</strong> — the page also lists apps that only hold data access, and those
+                  are not lost when your account is.
                 </p>
                 <a href={GOOGLE_CONNECTIONS_URL} target="_blank" rel="noreferrer" style={openLink}>
                   Open Google connections ↗
