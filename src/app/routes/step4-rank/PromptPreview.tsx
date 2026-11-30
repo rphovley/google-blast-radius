@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { estimateTokens, type PromptSite } from '../../../ranking/prompt'
+import { estimateTokens } from '../../../ranking/prompt'
 import { scanPrompt } from '../../../ranking/scan'
 import { color, font, radius, TAP_TARGET } from '../../shell/theme'
 import { copyText, downloadText } from './clipboard'
@@ -7,10 +7,10 @@ import { copyText, downloadText } from './clipboard'
 const TITLE_ID = 'prompt-preview-title'
 const FOCUSABLE = 'a[href], button:not([disabled]), textarea, input, select, [tabindex]'
 
-function Pill({ children, tone }: { children: string; tone: 'good' | 'bad' | 'plain' }) {
+function Pill({ children, tone }: { children: string; tone: 'good' | 'flag' | 'plain' }) {
   const tones = {
     good: { background: color.goodPanel, color: color.goodInk, border: `1px solid ${color.goodEdge}` },
-    bad: { background: color.badTint, color: color.badInk, border: `1px solid ${color.badEdge}` },
+    flag: { background: color.warnTint, color: color.warnInk, border: `1px solid ${color.warnEdge}` },
     plain: { background: color.rule, color: color.body, border: 0 },
   } as const
 
@@ -21,14 +21,12 @@ function Pill({ children, tone }: { children: string; tone: 'good' | 'bad' | 'pl
 
 export function PromptPreview({
   prompt,
-  sites,
   emails,
   batchNumber,
   batchCount,
   onClose,
 }: {
   prompt: string
-  sites: readonly PromptSite[]
   emails: readonly string[]
   batchNumber: number
   batchCount: number
@@ -36,8 +34,11 @@ export function PromptPreview({
 }) {
   const [copied, setCopied] = useState<boolean | null>(null)
   const frame = useRef<HTMLDivElement>(null)
-  const scan = scanPrompt(prompt, sites, emails)
+  const scan = scanPrompt(prompt, emails)
   const leaked = scan.addresses + scan.usernames
+
+  const close = useRef(onClose)
+  close.current = onClose
 
   useEffect(() => {
     const dialog = frame.current
@@ -46,7 +47,7 @@ export function PromptPreview({
 
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        onClose()
+        close.current()
         return
       }
       if (event.key !== 'Tab' || dialog === null) return
@@ -74,7 +75,7 @@ export function PromptPreview({
       })
       if (previous instanceof HTMLElement) previous.focus()
     }
-  }, [onClose])
+  }, [])
 
   const button = {
     font: 'inherit',
@@ -152,10 +153,10 @@ export function PromptPreview({
 
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, margin: '0 0 20px' }}>
             <Pill tone="good">{`${scan.siteNames} site ${scan.siteNames === 1 ? 'name' : 'names'}`}</Pill>
-            <Pill tone={scan.addresses === 0 ? 'good' : 'bad'}>
+            <Pill tone={scan.addresses === 0 ? 'good' : 'flag'}>
               {`${scan.addresses} email ${scan.addresses === 1 ? 'address' : 'addresses'}`}
             </Pill>
-            <Pill tone={scan.usernames === 0 ? 'good' : 'bad'}>
+            <Pill tone={scan.usernames === 0 ? 'good' : 'flag'}>
               {`${scan.usernames} ${scan.usernames === 1 ? 'username' : 'usernames'}`}
             </Pill>
             <Pill tone="plain">
@@ -235,16 +236,16 @@ export function PromptPreview({
           </div>
         ) : (
           <div
-            role="alert"
-            style={{ background: color.badTint, borderTop: `1px solid ${color.badEdge}`, padding: '18px 28px' }}
+            role="status"
+            style={{ background: color.warnTint, borderTop: `1px solid ${color.warnEdge}`, padding: '18px 28px' }}
           >
-            <p style={{ fontSize: 14, lineHeight: 1.55, color: color.badInk, margin: 0 }}>
+            <p style={{ fontSize: 14, lineHeight: 1.55, color: color.warnInk, margin: 0 }}>
               <strong>
-                Searched this text for your addresses and found {leaked} {leaked === 1 ? 'thing' : 'things'} that
-                shouldn't be here.
+                Searched this text for your addresses and found {leaked} {leaked === 1 ? 'match' : 'matches'} worth
+                reading.
               </strong>{' '}
-              Don't send this prompt. Go back and remove that site — step 3 for sites that use your Gmail, step 2 for
-              Sign in with Google.
+              If that is part of a site name you meant to send, it is fine. If it is not, go back and remove that site —
+              step 3 for sites that use your Gmail, step 2 for Sign in with Google.
             </p>
             <ul
               style={{
@@ -252,7 +253,7 @@ export function PromptPreview({
                 paddingLeft: 20,
                 fontFamily: font.mono,
                 fontSize: 13,
-                color: color.badInk,
+                color: color.warnInk,
                 overflowWrap: 'anywhere',
               }}
             >

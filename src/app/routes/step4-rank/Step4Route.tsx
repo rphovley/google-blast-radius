@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useMemo, useState, type ReactNode } from 'react'
 import type { StoreHandle } from '../../../storage/useStore'
-import { batchesOf } from '../../../ranking/batch'
+import { BATCH_SIZE, batchesOf } from '../../../ranking/batch'
 import { unranked } from '../../../ranking/cache'
 import { buildPrompt, promptSites, type PromptSite } from '../../../ranking/prompt'
 import { mergeRankings, parseReply, ReplyParseError, type ReplyOutcome } from '../../../ranking/reply'
@@ -12,7 +12,6 @@ import { copyText } from './clipboard'
 import { PromptPreview } from './PromptPreview'
 
 const CLAUDE_URL = 'https://claude.ai/new'
-const PREVIEW_QUERY = 'prompt'
 const SIDEBAR_PREVIEW_ROWS = 5
 const STEP_INDENT = 40
 
@@ -32,15 +31,6 @@ const MODES: { id: Mode; label: string; detail: string }[] = [
     detail: 'One click. Costs a few cents.',
   },
 ]
-
-function previewWanted(): boolean {
-  const query = (globalThis.location?.hash ?? '').split('?')[1] ?? ''
-  return new URLSearchParams(query).has(PREVIEW_QUERY)
-}
-
-function previewHash(wanted: boolean): string {
-  return wanted ? `#/step/4?${PREVIEW_QUERY}=1` : '#/step/4'
-}
 
 function Step({ number, children }: { number: number; children: ReactNode }) {
   return (
@@ -89,7 +79,7 @@ function ReplyResult({
 }) {
   const partial = ranked !== null && ranked.matched < ranked.sent
   const anotherBatchFollows = nextSize > 0
-  const summarise = ranked !== null && anotherBatchFollows
+  const summarise = ranked !== null && ranked.matched > 0 && anotherBatchFollows
   return (
     <div style={{ paddingLeft: STEP_INDENT }}>
       <div aria-live="polite">
@@ -214,19 +204,18 @@ function ReplyResult({
 export function Step4Route({ handle }: { handle: StoreHandle }) {
   const { store, update } = handle
   const [mode, setMode] = useState<Mode>('claude-ai')
-  const [done, setDone] = useState(0)
   const [paste, setPaste] = useState('')
   const [result, setResult] = useState<Result | null>(null)
   const [copied, setCopied] = useState<boolean | null>(null)
-  const [preview, setPreview] = useState(previewWanted)
+  const [preview, setPreview] = useState(false)
 
   const all = useMemo(() => promptSites(store), [store])
   const remaining = useMemo(() => unranked(all, store.rankings), [all, store.rankings])
   const batches = useMemo(() => batchesOf(remaining), [remaining])
 
   const batch: readonly PromptSite[] = batches[0] ?? []
-  const batchCount = Math.max(done + batches.length, 1)
-  const batchNumber = Math.min(done + 1, batchCount)
+  const batchCount = Math.max(Math.ceil(all.length / BATCH_SIZE), 1)
+  const batchNumber = Math.min(batchCount - batches.length + 1, batchCount)
   const prompt = buildPrompt(batch)
 
   function read(text: string) {
@@ -243,7 +232,6 @@ export function Step4Route({ handle }: { handle: StoreHandle }) {
       update((previous) => mergeRankings(previous, outcome.rankings))
       setResult({ kind: 'ranked', outcome })
       if (outcome.matched > 0) {
-        setDone((finished) => finished + 1)
         setPaste('')
         setCopied(null)
       }
@@ -253,16 +241,7 @@ export function Step4Route({ handle }: { handle: StoreHandle }) {
     }
   }
 
-  const openPreview = useCallback((wanted: boolean) => {
-    setPreview(wanted)
-    if (globalThis.location !== undefined) globalThis.location.hash = previewHash(wanted)
-  }, [])
-
-  useEffect(() => {
-    const follow = () => setPreview(previewWanted())
-    globalThis.addEventListener('hashchange', follow)
-    return () => globalThis.removeEventListener('hashchange', follow)
-  }, [])
+  const closePreview = useCallback(() => setPreview(false), [])
 
   const card = {
     background: color.surface,
@@ -580,7 +559,7 @@ export function Step4Route({ handle }: { handle: StoreHandle }) {
                 </ul>
                 <button
                   type="button"
-                  onClick={() => openPreview(true)}
+                  onClick={() => setPreview(true)}
                   style={{
                     font: 'inherit',
                     fontWeight: 600,
@@ -650,11 +629,10 @@ export function Step4Route({ handle }: { handle: StoreHandle }) {
       {preview && (
         <PromptPreview
           prompt={prompt}
-          sites={batch}
           emails={store.emails}
           batchNumber={batchNumber}
           batchCount={batchCount}
-          onClose={() => openPreview(false)}
+          onClose={closePreview}
         />
       )}
     </>

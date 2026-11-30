@@ -1,5 +1,5 @@
 import { normalizeAddress, parseAddress, variantsOf } from '../parsers/gmail'
-import { GMAIL_LINK, PREAMBLE, SSO_LINK, type PromptSite } from './prompt'
+import { GMAIL_LINK, PREAMBLE, SSO_LINK } from './prompt'
 
 const EMAIL_SHAPED = /[^\s@]+@[^\s@]+\.[^\s@]+/g
 const WORD_EDGE = '[\\p{L}\\p{N}._+-]'
@@ -23,11 +23,9 @@ function tableOf(prompt: string): string {
   return prompt.startsWith(PREAMBLE) ? prompt.slice(PREAMBLE.length) : prompt
 }
 
-function withoutOurOwnWords(prompt: string, sites: readonly PromptSite[]): string {
-  const known = [...sites.map((entry) => entry.site), SSO_LINK, GMAIL_LINK]
-    .filter((word) => word !== '')
-    .sort((a, b) => b.length - a.length)
-  return prompt.replace(new RegExp(known.map(escapeRegex).join('|'), 'giu'), ' ')
+function withoutLinkLabels(prompt: string): string {
+  const labels = [SSO_LINK, GMAIL_LINK].sort((a, b) => b.length - a.length)
+  return prompt.replace(new RegExp(labels.map(escapeRegex).join('|'), 'giu'), ' ')
 }
 
 function withoutAddressesAlreadyCounted(text: string, addresses: ReadonlySet<string>): string {
@@ -66,7 +64,7 @@ export function countSiteLines(prompt: string): number {
     .filter((line) => line.endsWith(SSO_LINK) || line.endsWith(GMAIL_LINK)).length
 }
 
-export function scanPrompt(prompt: string, sites: readonly PromptSite[], emails: readonly string[]): PromptScan {
+export function scanPrompt(prompt: string, emails: readonly string[]): PromptScan {
   const lowered = prompt.toLowerCase()
   const found = new Set<string>()
 
@@ -81,10 +79,10 @@ export function scanPrompt(prompt: string, sites: readonly PromptSite[], emails:
     found.add(token)
   }
 
-  const bare = withoutAddressesAlreadyCounted(withoutOurOwnWords(tableOf(prompt), sites).toLowerCase(), addresses)
+  const table = withoutAddressesAlreadyCounted(withoutLinkLabels(tableOf(prompt)).toLowerCase(), addresses)
   const usernames = new Set<string>()
   for (const form of localForms(emails)) {
-    if (standsAlone(form).test(bare)) {
+    if (standsAlone(form).test(table)) {
       usernames.add(form)
       found.add(form)
     }

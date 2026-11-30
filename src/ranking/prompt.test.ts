@@ -130,7 +130,7 @@ describe('nothing but site names and link types leaves the browser', () => {
   it('reports zero addresses and zero usernames when it scans the built text', () => {
     for (const batch of batches) {
       const prompt = buildPrompt(batch)
-      expect(scanPrompt(prompt, batch, store.emails)).toEqual({
+      expect(scanPrompt(prompt, store.emails)).toEqual({
         siteNames: batch.length,
         addresses: 0,
         usernames: 0,

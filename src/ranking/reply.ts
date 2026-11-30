@@ -5,6 +5,7 @@ export const FALLBACK_SEVERITY: Severity = 'low'
 export const FALLBACK_ACTION: RankingAction = 'migrate'
 export const FALLBACK_CATEGORY = 'Other'
 export const EXCERPT_LENGTH = 160
+const MAX_CANDIDATES = 24
 
 const SEVERITIES: readonly Severity[] = ['critical', 'high', 'medium', 'low']
 const FENCE = /```[\w+-]*\r?\n([\s\S]*?)\r?\n?```/g
@@ -35,13 +36,41 @@ export function replyExcerpt(text: string): string {
   return `${collapsed.slice(0, EXCERPT_LENGTH).trimEnd()}…`
 }
 
+function balancedSpans(text: string): string[] {
+  const spans: string[] = []
+  for (let start = 0; start < text.length; start += 1) {
+    if (text[start] !== '[') continue
+    let depth = 0
+    let quoted = false
+    for (let index = start; index < text.length; index += 1) {
+      const char = text[index]
+      if (quoted) {
+        if (char === '\\') index += 1
+        else if (char === '"') quoted = false
+        continue
+      }
+      if (char === '"') quoted = true
+      else if (char === '[') depth += 1
+      else if (char === ']') {
+        depth -= 1
+        if (depth === 0) {
+          spans.push(text.slice(start, index + 1))
+          break
+        }
+      }
+    }
+  }
+  return spans
+}
+
 export function replyCandidates(text: string): string[] {
   const trimmed = text.trim()
   const candidates = [...trimmed.matchAll(FENCE)].map((fenced) => (fenced[1] ?? '').trim())
   candidates.push(trimmed)
-  const open = trimmed.indexOf('[')
-  const close = trimmed.lastIndexOf(']')
-  if (open !== -1 && close > open) candidates.push(trimmed.slice(open, close + 1))
+  for (const span of balancedSpans(trimmed)) {
+    candidates.push(span)
+    if (candidates.length > MAX_CANDIDATES) break
+  }
   return candidates.filter((candidate) => candidate !== '')
 }
 

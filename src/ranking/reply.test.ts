@@ -59,6 +59,28 @@ describe('shapes a reply can arrive in', () => {
     expect(parseReply(replied, SENT)).toEqual(parseReply(JSON.stringify(REPLY), SENT))
   })
 
+  it('parses an unfenced array even when the prose before it has brackets of its own', () => {
+    const replied = `I used [the severity scale] you gave me. ${JSON.stringify(REPLY)} Hope that helps!`
+    expect(parseReply(replied, SENT)).toEqual(parseReply(JSON.stringify(REPLY), SENT))
+  })
+
+  it('parses an unfenced array when the prose after it has brackets of its own', () => {
+    const replied = `Here you go. ${JSON.stringify(REPLY)} Severities use your scale [critical|high|medium|low].`
+    expect(parseReply(replied, SENT)).toEqual(parseReply(JSON.stringify(REPLY), SENT))
+  })
+
+  it('parses an array when prose on both sides carries brackets', () => {
+    const replied = `I used [your scale] here. ${JSON.stringify(REPLY)} Ping me [any time].`
+    expect(parseReply(replied, SENT)).toEqual(parseReply(JSON.stringify(REPLY), SENT))
+  })
+
+  it('is not fooled by a bracket inside a reason string', () => {
+    const tricky = [{ ...REPLY[0], reason: 'Uses [brackets] and a ] in the text' }]
+    expect(parseReply(`Note: ${JSON.stringify(tricky)} done.`, SENT).rankings[0]?.reason).toBe(
+      'Uses [brackets] and a ] in the text',
+    )
+  })
+
   it('still refuses prose that carries no array at all', () => {
     expect(() => parseReply('Sure! I ranked them all as [critical] for you.', SENT)).toThrow(ReplyParseError)
   })
