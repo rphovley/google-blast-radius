@@ -24,6 +24,9 @@ export const color = {
   warnIcon: '#C2410C',
   pickedTint: '#EFF6FF',
   pickedInk: '#1E40AF',
+  scrim: '#6B7280',
+  infoEdge: '#BFDBFE',
+  infoInk: '#1E3A8A',
   prose: '#1F2937',
 } as const
 
