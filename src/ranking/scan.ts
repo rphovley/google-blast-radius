@@ -1,8 +1,9 @@
 import { normalizeAddress, parseAddress, variantsOf } from '../parsers/gmail'
 import { GMAIL_LINK, PREAMBLE, SSO_LINK } from './prompt'
 
-const EMAIL_SHAPED = /[^\s@]+@[^\s@]+\.[^\s@]+/g
+const EMAIL_SHAPED = /[^\s@]+@[^\s@,;]+/g
 const WORD_EDGE = '[\\p{L}\\p{N}._+-]'
+const MIN_USERNAME_LENGTH = 3
 
 export type PromptScan = {
   siteNames: number
@@ -52,7 +53,7 @@ function localForms(emails: readonly string[]): string[] {
     if (parsed === null) continue
     const untagged = parsed.local.split('+')[0] ?? ''
     for (const form of [parsed.local, untagged, untagged.replaceAll('.', '')]) {
-      if (form !== '') forms.add(form)
+      if (form.length >= MIN_USERNAME_LENGTH) forms.add(form)
     }
   }
   return [...forms]

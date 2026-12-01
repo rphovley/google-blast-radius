@@ -139,6 +139,24 @@ describe('tolerated oddities', () => {
     expect({ malformed: outcome.malformed, unsent: outcome.unsent }).toEqual({ malformed: 1, unsent: 1 })
   })
 
+  it('separates a site already ranked in an earlier batch from one never on the list', () => {
+    const reply = [
+      { ...REPLY[0], site: 'coinbase.com' },
+      { ...REPLY[0], site: 'never-sent.example' },
+    ]
+    const outcome = parseReply(JSON.stringify(reply), ['chase.com'], SENT)
+    expect({ elsewhere: outcome.elsewhere, unsent: outcome.unsent }).toEqual({ elsewhere: 1, unsent: 1 })
+  })
+
+  it('treats re-pasting a reply whose sites are all ranked as already-handled, not unknown', () => {
+    const outcome = parseReply(JSON.stringify(REPLY), [], SENT)
+    expect({ elsewhere: outcome.elsewhere, unsent: outcome.unsent, matched: outcome.matched }).toEqual({
+      elsewhere: 3,
+      unsent: 0,
+      matched: 0,
+    })
+  })
+
   it('keeps the first entry when Claude names the same site twice', () => {
     const reply = [REPLY[0], { ...REPLY[0], reason: 'second opinion' }]
     const outcome = parseReply(JSON.stringify(reply), SENT)

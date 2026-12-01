@@ -168,6 +168,22 @@ describe('what the scan must not cry wolf about', () => {
     }
   })
 
+  it('ignores a local part too short to mean anything, so ordinary words stay quiet', () => {
+    const sites = promptSites({ ssoSites: ['Node JS forum'], gmailSites: [] })
+    expect(scanPrompt(buildPrompt(sites), ['js@acme.com'])).toEqual({
+      siteNames: 1,
+      addresses: 0,
+      usernames: 0,
+      found: [],
+    })
+  })
+
+  it('finds an address even when its domain has no dot', () => {
+    const scan = scanPrompt(`${CLEAN}\nadmin@intranet\n`, EMAILS)
+    expect(scan.addresses).toBe(1)
+    expect(scan.found).toContain('admin@intranet')
+  })
+
   it('finds nothing when no address was ever stored', () => {
     expect(scanPrompt(CLEAN, [])).toEqual({ siteNames: 3, addresses: 0, usernames: 0, found: [] })
   })

@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { StoreHandle } from '../../../storage/useStore'
 import { BATCH_SIZE, batchesOf } from '../../../ranking/batch'
 import { unranked } from '../../../ranking/cache'
@@ -14,6 +14,7 @@ import { PromptPreview } from './PromptPreview'
 const CLAUDE_URL = 'https://claude.ai/new'
 const SIDEBAR_PREVIEW_ROWS = 5
 const STEP_INDENT = 40
+const SETTLE_MS = 700
 
 type Mode = 'claude-ai' | 'api-key'
 
@@ -185,6 +186,13 @@ function ReplyResult({
                   : `${ranked.unsent} entries in the reply name sites that weren't on your list, so they were dropped.`}{' '}
               </>
             )}
+            {ranked.elsewhere > 0 && (
+              <>
+                {ranked.elsewhere === 1
+                  ? '1 entry names a site that is already ranked, so it was skipped.'
+                  : `${ranked.elsewhere} entries name sites that are already ranked, so they were skipped.`}{' '}
+              </>
+            )}
             {ranked.malformed > 0 && (
               <>
                 {ranked.malformed === 1
@@ -218,8 +226,14 @@ export function Step4Route({ handle }: { handle: StoreHandle }) {
   const batchNumber = Math.min(batchCount - batches.length + 1, batchCount)
   const prompt = buildPrompt(batch)
 
+  function holdBackError(excerpt: string) {
+    globalThis.clearTimeout(settling.current)
+    settling.current = globalThis.setTimeout(() => setResult({ kind: 'unreadable', excerpt }), SETTLE_MS)
+  }
+
   function read(text: string) {
     setPaste(text)
+    globalThis.clearTimeout(settling.current)
     if (text.trim() === '') {
       setResult(null)
       return
@@ -228,6 +242,7 @@ export function Step4Route({ handle }: { handle: StoreHandle }) {
       const outcome = parseReply(
         text,
         batch.map((entry) => entry.site),
+        all.map((entry) => entry.site),
       )
       update((previous) => mergeRankings(previous, outcome.rankings))
       setResult({ kind: 'ranked', outcome })
@@ -237,11 +252,12 @@ export function Step4Route({ handle }: { handle: StoreHandle }) {
       }
     } catch (error) {
       if (!(error instanceof ReplyParseError)) throw error
-      setResult({ kind: 'unreadable', excerpt: error.excerpt })
+      holdBackError(error.excerpt)
     }
   }
 
   const closePreview = useCallback(() => setPreview(false), [])
+  const settling = useRef<ReturnType<typeof setTimeout>>(undefined)
 
   const card = {
     background: color.surface,
@@ -343,13 +359,17 @@ export function Step4Route({ handle }: { handle: StoreHandle }) {
                       name="mode"
                       value={entry.id}
                       checked={picked}
-                      disabled={!usable}
-                      onChange={() => setMode(entry.id)}
+                      aria-disabled={!usable}
+                      onChange={() => {
+                        if (usable) setMode(entry.id)
+                      }}
                       style={{ margin: '3px 0 0', width: 18, height: 18 }}
                     />
                     <span>
-                      <strong style={{ display: 'block', fontSize: 15 }}>{entry.label}</strong>
-                      <span style={{ fontSize: 14, color: color.body }}>{entry.detail}</span>
+                      <strong style={{ display: 'block', fontSize: 15, color: usable ? color.ink : color.faint }}>
+                        {entry.label}
+                      </strong>
+                      <span style={{ fontSize: 14, color: usable ? color.body : color.faint }}>{entry.detail}</span>
                     </span>
                   </label>
                 )

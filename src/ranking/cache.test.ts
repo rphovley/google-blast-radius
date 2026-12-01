@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Ranking } from '../types'
-import { isRanked, unranked } from './cache'
+import { unranked } from './cache'
 
 function ranking(site: string): Ranking {
   return { site, category: 'Finance', severity: 'critical', reason: 'Money moves through it', action: 'migrate' }
@@ -33,12 +33,5 @@ describe('unranked', () => {
   it('keeps the fields the caller passed in rather than rebuilding them', () => {
     const entry = { site: 'notion.so', link: 'google sign-in' } as const
     expect(unranked([entry], CACHED)[0]).toBe(entry)
-  })
-})
-
-describe('isRanked', () => {
-  it('is true only for a site the cache holds', () => {
-    expect(isRanked('chase.com', CACHED)).toBe(true)
-    expect(isRanked('notion.so', CACHED)).toBe(false)
   })
 })

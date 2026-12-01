@@ -25,6 +25,7 @@ export type ReplyOutcome = {
   sent: number
   matched: number
   unsent: number
+  elsewhere: number
   duplicates: number
   malformed: number
   unmatched: string[]
@@ -36,9 +37,9 @@ export function replyExcerpt(text: string): string {
   return `${collapsed.slice(0, EXCERPT_LENGTH).trimEnd()}…`
 }
 
-function balancedSpans(text: string): string[] {
+function balancedSpans(text: string, limit: number): string[] {
   const spans: string[] = []
-  for (let start = 0; start < text.length; start += 1) {
+  for (let start = 0; start < text.length && spans.length < limit; start += 1) {
     if (text[start] !== '[') continue
     let depth = 0
     let quoted = false
@@ -67,10 +68,7 @@ export function replyCandidates(text: string): string[] {
   const trimmed = text.trim()
   const candidates = [...trimmed.matchAll(FENCE)].map((fenced) => (fenced[1] ?? '').trim())
   candidates.push(trimmed)
-  for (const span of balancedSpans(trimmed)) {
-    candidates.push(span)
-    if (candidates.length > MAX_CANDIDATES) break
-  }
+  candidates.push(...balancedSpans(trimmed, MAX_CANDIDATES))
   return candidates.filter((candidate) => candidate !== '')
 }
 
@@ -116,14 +114,16 @@ function rankingArrayIn(text: string): unknown[] | null {
   return null
 }
 
-export function parseReply(text: string, sent: readonly string[]): ReplyOutcome {
+export function parseReply(text: string, sent: readonly string[], known: readonly string[] = sent): ReplyOutcome {
   const raw = rankingArrayIn(text)
   if (raw === null) throw new ReplyParseError(replyExcerpt(text))
 
   const canonical = new Map(sent.map((site) => [siteKey(site), site]))
+  const onTheList = new Set(known.map(siteKey))
   const rankings: Ranking[] = []
   const taken = new Set<string>()
   let unsent = 0
+  let elsewhere = 0
   let duplicates = 0
   let malformed = 0
 
@@ -136,7 +136,8 @@ export function parseReply(text: string, sent: readonly string[]): ReplyOutcome 
     const key = siteKey(named)
     const site = canonical.get(key)
     if (site === undefined) {
-      unsent += 1
+      if (onTheList.has(key)) elsewhere += 1
+      else unsent += 1
       continue
     }
     if (taken.has(key)) {
@@ -159,6 +160,7 @@ export function parseReply(text: string, sent: readonly string[]): ReplyOutcome 
     sent: sent.length,
     matched: rankings.length,
     unsent,
+    elsewhere,
     duplicates,
     malformed,
     unmatched: sent.filter((site) => !taken.has(siteKey(site))),
