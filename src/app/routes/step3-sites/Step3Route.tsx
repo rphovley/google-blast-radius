@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { StoreHandle } from '../../../storage/useStore'
 import { parseTwoColumn, type TwoColumnOutcome } from '../../../parsers/twoColumn'
 import { allSites } from '../../../storage/sites'
+import { Code } from '../../shell/Code'
 import { Header } from '../../shell/Header'
 import { ProgressNav } from '../../shell/ProgressNav'
 import { color, font, radius, TAP_TARGET, PRIMARY_TAP_TARGET } from '../../shell/theme'
@@ -9,22 +10,6 @@ import { DEFAULT_MANAGER_ID, MANAGERS } from './managers'
 
 const KEPT_COLUMNS = ['url', 'username'] as const
 const DROPPED_COLUMNS = ['password', 'totp', 'extra', 'name…'] as const
-
-function Code({ children }: { children: string }) {
-  return (
-    <code
-      style={{
-        fontFamily: font.mono,
-        fontSize: 13,
-        background: color.rule,
-        padding: '1px 5px',
-        borderRadius: 4,
-      }}
-    >
-      {children}
-    </code>
-  )
-}
 
 function WarningIcon() {
   return (
