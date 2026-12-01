@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { StoreHandle } from '../../../storage/useStore'
 import { BATCH_SIZE, batchesOf } from '../../../ranking/batch'
 import { unranked } from '../../../ranking/cache'
@@ -193,6 +193,20 @@ function ReplyResult({
                   : `${ranked.elsewhere} entries name sites that are already ranked, so they were skipped.`}{' '}
               </>
             )}
+            {ranked.later > 0 && (
+              <>
+                {ranked.later === 1
+                  ? '1 entry names a site from a later batch, so it was left for that batch.'
+                  : `${ranked.later} entries name sites from a later batch, so they were left for it.`}{' '}
+              </>
+            )}
+            {ranked.duplicates > 0 && (
+              <>
+                {ranked.duplicates === 1
+                  ? '1 site was listed twice, so the second entry was ignored.'
+                  : `${ranked.duplicates} sites were listed twice, so the repeats were ignored.`}{' '}
+              </>
+            )}
             {ranked.malformed > 0 && (
               <>
                 {ranked.malformed === 1
@@ -212,6 +226,7 @@ function ReplyResult({
 export function Step4Route({ handle }: { handle: StoreHandle }) {
   const { store, update } = handle
   const [mode, setMode] = useState<Mode>('claude-ai')
+  const [rounds, setRounds] = useState(0)
   const [paste, setPaste] = useState('')
   const [result, setResult] = useState<Result | null>(null)
   const [copied, setCopied] = useState<boolean | null>(null)
@@ -223,7 +238,7 @@ export function Step4Route({ handle }: { handle: StoreHandle }) {
 
   const batch: readonly PromptSite[] = batches[0] ?? []
   const batchCount = Math.max(Math.ceil(all.length / BATCH_SIZE), 1)
-  const batchNumber = Math.min(batchCount - batches.length + 1, batchCount)
+  const batchNumber = Math.min(rounds + 1, batchCount)
   const prompt = buildPrompt(batch)
 
   function holdBackError(excerpt: string) {
@@ -242,11 +257,12 @@ export function Step4Route({ handle }: { handle: StoreHandle }) {
       const outcome = parseReply(
         text,
         batch.map((entry) => entry.site),
-        all.map((entry) => entry.site),
+        { ranked: Object.keys(store.rankings), known: all.map((entry) => entry.site) },
       )
       update((previous) => mergeRankings(previous, outcome.rankings))
       setResult({ kind: 'ranked', outcome })
       if (outcome.matched > 0) {
+        setRounds((taken) => taken + 1)
         setPaste('')
         setCopied(null)
       }
@@ -258,6 +274,8 @@ export function Step4Route({ handle }: { handle: StoreHandle }) {
 
   const closePreview = useCallback(() => setPreview(false), [])
   const settling = useRef<ReturnType<typeof setTimeout>>(undefined)
+
+  useEffect(() => () => globalThis.clearTimeout(settling.current), [])
 
   const card = {
     background: color.surface,
@@ -359,10 +377,8 @@ export function Step4Route({ handle }: { handle: StoreHandle }) {
                       name="mode"
                       value={entry.id}
                       checked={picked}
-                      aria-disabled={!usable}
-                      onChange={() => {
-                        if (usable) setMode(entry.id)
-                      }}
+                      disabled={!usable}
+                      onChange={() => setMode(entry.id)}
                       style={{ margin: '3px 0 0', width: 18, height: 18 }}
                     />
                     <span>

@@ -144,17 +144,36 @@ describe('tolerated oddities', () => {
       { ...REPLY[0], site: 'coinbase.com' },
       { ...REPLY[0], site: 'never-sent.example' },
     ]
-    const outcome = parseReply(JSON.stringify(reply), ['chase.com'], SENT)
+    const outcome = parseReply(JSON.stringify(reply), ['chase.com'], { ranked: ['coinbase.com'], known: SENT })
     expect({ elsewhere: outcome.elsewhere, unsent: outcome.unsent }).toEqual({ elsewhere: 1, unsent: 1 })
   })
 
   it('treats re-pasting a reply whose sites are all ranked as already-handled, not unknown', () => {
-    const outcome = parseReply(JSON.stringify(REPLY), [], SENT)
+    const outcome = parseReply(JSON.stringify(REPLY), [], { ranked: SENT, known: SENT })
     expect({ elsewhere: outcome.elsewhere, unsent: outcome.unsent, matched: outcome.matched }).toEqual({
       elsewhere: 3,
       unsent: 0,
       matched: 0,
     })
+  })
+
+  it('tells a site from a later batch apart from one already ranked and one never listed', () => {
+    const reply = [
+      { ...REPLY[0], site: 'chase.com' },
+      { ...REPLY[0], site: 'coinbase.com' },
+      { ...REPLY[0], site: 'notion.so' },
+      { ...REPLY[0], site: 'never-sent.example' },
+    ]
+    const outcome = parseReply(JSON.stringify(reply), ['chase.com'], {
+      ranked: ['coinbase.com'],
+      known: SENT,
+    })
+    expect({
+      matched: outcome.matched,
+      elsewhere: outcome.elsewhere,
+      later: outcome.later,
+      unsent: outcome.unsent,
+    }).toEqual({ matched: 1, elsewhere: 1, later: 1, unsent: 1 })
   })
 
   it('keeps the first entry when Claude names the same site twice', () => {

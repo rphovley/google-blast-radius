@@ -74,7 +74,10 @@ export function scanPrompt(prompt: string, emails: readonly string[]): PromptSca
   }
   const addresses = new Set(found)
   for (const shaped of prompt.matchAll(EMAIL_SHAPED)) {
-    const token = shaped[0].toLowerCase().replace(/[.,;:!?)\]'"]+$/, '')
+    const token = shaped[0]
+      .toLowerCase()
+      .replace(/^[([{'"<]+/, '')
+      .replace(/[.,;:!?)\]}'">]+$/, '')
     if (token === '') continue
     addresses.add(token)
     found.add(token)
